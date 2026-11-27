@@ -1,0 +1,4 @@
+# real database credentials stay out of GitHub (copy db.example.php to db.php)
+db.php
+.vscode/
+*.log
