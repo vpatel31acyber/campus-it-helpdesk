@@ -9,6 +9,10 @@ CIT 384 final project (CSUN). A ticket tracker where students submit IT problems
 - Students: submit tickets, see only their own, reply
 - Staff: see all tickets, assign to themselves, change status
 - Live updates: ticket page refreshes replies and status every 5 seconds (AJAX)
+- Ticket priority (low / normal / urgent) and search + filters on the staff queue
+- Help articles (knowledge base) with live search; staff publish articles
+- Login lockout after 5 failed attempts in 15 minutes, plus a staff activity log
+- Dark mode toggle, notification bell for new replies, 3D buttons on the main call-to-action buttons
 - Security: prepared statements, output escaping, CSRF tokens, server-side role checks
 
 ## Run locally (XAMPP)

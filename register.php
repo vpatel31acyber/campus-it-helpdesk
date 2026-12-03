@@ -1,41 +1,84 @@
 <?php
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/verification.php';
 
 $errors = [];
-$name = '';
+$first_name = '';
+$last_name = '';
 $email = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_ok()) {
         $errors[] = 'Your session expired. Please try again.';
     } else {
-        $name     = trim($_POST['name'] ?? '');
-        $email    = trim($_POST['email'] ?? '');
+        $first_name = trim($_POST['first_name'] ?? '');
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        $last_name  = trim($_POST['last_name'] ?? '');
+        $email    = strtolower(trim($_POST['email'] ?? ''));
         $password = $_POST['password'] ?? '';
 
-        if ($name === '' || strlen($name) > 100) {
-            $errors[] = 'Please enter your name (100 characters max).';
+        if ($first_name === '' || strlen($first_name) > 50) {
+            $errors[] = 'Please enter your first name (50 characters max).';
+        }
+        if ($last_name === '' || strlen($last_name) > 50) {
+            $errors[] = 'Please enter your last name (50 characters max).';
         }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
             $errors[] = 'Please enter a valid email address.';
         }
-        if (strlen($password) < 8) {
-            $errors[] = 'Password must be at least 8 characters.';
+        if (password_error($password) !== '') {
+            $errors[] = password_error($password);
+        }
+
+        // hidden "website" box: people can't see it, bots fill it in
+        if (trim($_POST['website'] ?? '') !== '') {
+            $errors[] = 'Could not create the account.';
+        }
+        if (!$errors && is_disposable_email($email)) {
+            $errors[] = 'Please use your real school or personal email. Temporary email services are not accepted.';
+        }
+        // at most 3 sign-ups per hour from one internet address (success = 2 marks a sign-up in login_attempts)
+        if (!$errors) {
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND success = 2 AND created_at > (NOW() - INTERVAL 1 HOUR)");
+            $stmt->execute([$ip]);
+            if ((int)$stmt->fetchColumn() >= 3) {
+                $errors[] = 'Too many sign-ups from this connection. Please try again in an hour.';
+            }
         }
 
         if (!$errors) {
-            $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
+            $stmt = $pdo->prepare("SELECT id, role, email_verified FROM users WHERE email = ?");
             $stmt->execute([$email]);
-            if ($stmt->fetch()) {
+            $existing = $stmt->fetch();
+            // a verified account (or any staff account) is taken; an unverified student signup can be claimed again
+            if ($existing && ($existing['email_verified'] || $existing['role'] !== 'student')) {
                 $errors[] = 'That email is already registered.';
             } else {
+                // the database has one name column, so we store "First Last"
+                $name = $first_name . ' ' . $last_name;
                 $hash = password_hash($password, PASSWORD_DEFAULT);
-                // role is NOT taken from the form - everyone who registers is a student
-                $stmt = $pdo->prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'student')");
-                $stmt->execute([$name, $email, $hash]);
-                header('Location: login.php?registered=1');
-                exit;
+                $uid = 0;
+                try {
+                    if ($existing) {
+                        $pdo->prepare("UPDATE users SET name = ?, password_hash = ? WHERE id = ?")->execute([$name, $hash, $existing['id']]);
+                        $uid = (int)$existing['id'];
+                    } else {
+                        // role is NOT taken from the form - everyone who registers is a student
+                        $pdo->prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'student')")->execute([$name, $email, $hash]);
+                        $uid = (int)$pdo->lastInsertId();
+                    }
+                } catch (PDOException $ex) {
+                    // two people registering the same email at the same moment: the UNIQUE index stops the second one
+                    $errors[] = 'That email is already registered.';
+                }
+                if (!$errors && $uid > 0) {
+                    $pdo->prepare("INSERT INTO login_attempts (email, ip, success) VALUES (?, ?, 2)")->execute([$email, $ip]);
+                    // the account only works after the emailed code is entered
+                    start_email_check($pdo, $uid, $email);
+                    header('Location: verify_email.php');
+                    exit;
+                }
             }
         }
     }
@@ -51,12 +94,28 @@ include 'header.php';
     <?php endforeach; ?>
     <form method="post" action="register.php">
         <?= csrf_field() ?>
-        <label for="name">Full name</label>
-        <input type="text" id="name" name="name" maxlength="100" value="<?= e($name) ?>" required>
+        <div class="two-col">
+            <div>
+                <label for="first_name">First name</label>
+                <input type="text" id="first_name" name="first_name" maxlength="50" autocomplete="given-name" value="<?= e($first_name) ?>" required>
+            </div>
+            <div>
+                <label for="last_name">Last name</label>
+                <input type="text" id="last_name" name="last_name" maxlength="50" autocomplete="family-name" value="<?= e($last_name) ?>" required>
+            </div>
+        </div>
+        <div style="position:absolute;left:-9999px" aria-hidden="true">
+            <label for="website">Leave this empty</label>
+            <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+        </div>
         <label for="email">Email</label>
-        <input type="email" id="email" name="email" maxlength="150" value="<?= e($email) ?>" required>
-        <label for="password">Password (8+ characters)</label>
-        <input type="password" id="password" name="password" minlength="8" required>
+        <input type="email" id="email" name="email" maxlength="150" autocomplete="username" value="<?= e($email) ?>" required>
+        <label for="password">Password (8+ characters with upper, lower, number and symbol)</label>
+        <div class="pw-wrap">
+            <input type="password" id="password" name="password" minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}" title="At least 8 characters with a capital letter, a lowercase letter, a number and a symbol" autocomplete="new-password" required>
+            <button type="button" class="pw-toggle" aria-label="Show password"></button>
+        </div>
+        <p class="meta">We email you a 6-digit code to confirm it is really your email. You can log in only after that. No phone number is needed.</p>
         <p><button type="submit">Register</button></p>
     </form>
     <p class="meta">Already have an account? <a href="login.php">Log in</a></p>

@@ -12,6 +12,6 @@ include 'header.php';
     <h1>Campus IT Help Desk</h1>
     <p>Having trouble with Wi-Fi, your campus account, or a lab computer? Submit a ticket and the IT team will reply here.</p>
     <a class="btn" href="register.php">Create an account</a>
-    <a class="btn btn-light" href="login.php">Log in</a>
+    <a class="btn" href="login.php">Log in</a>
 </section>
 <?php include 'footer.php'; ?>

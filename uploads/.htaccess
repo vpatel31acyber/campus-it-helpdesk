@@ -1,0 +1,2 @@
+# Nobody can open uploaded files directly. They are served by attachment.php after a permission check.
+Require all denied

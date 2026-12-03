@@ -20,15 +20,26 @@ if ($message === '' || strlen($message) > 5000) {
     json_out(['error' => 'Reply must be 1-5000 characters.'], 422);
 }
 
-$stmt = $pdo->prepare("SELECT user_id FROM tickets WHERE id = ?");
+$stmt = $pdo->prepare("SELECT user_id, assigned_to FROM tickets WHERE id = ?");
 $stmt->execute([$ticket_id]);
 $t = $stmt->fetch();
 
-if (!$t || (!is_staff() && (int)$t['user_id'] !== (int)$_SESSION['user_id'])) {
+if (!$t || !can_open_ticket($t['user_id'], $t['assigned_to'])) {
     json_out(['error' => 'Not found'], 404);
+}
+
+if (!can_handle_ticket($t['user_id'], $t['assigned_to'])) {
+    json_out(['error' => 'This ticket is assigned to another staff member. You can view it but not reply.'], 403);
+}
+
+// a staff member answering someone else's unassigned ticket takes it
+if (is_staff() && (int)$t['user_id'] !== (int)$_SESSION['user_id'] && $t['assigned_to'] === null) {
+    claim_ticket($pdo, $ticket_id);
 }
 
 $stmt = $pdo->prepare("INSERT INTO ticket_replies (ticket_id, user_id, message) VALUES (?, ?, ?)");
 $stmt->execute([$ticket_id, $_SESSION['user_id'], $message]);
+
+log_activity($pdo, $_SESSION['user_id'], 'Replied on ticket #' . $ticket_id);
 
 json_out(['ok' => true]);

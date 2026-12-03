@@ -1,4 +1,4 @@
-// staff.js - change status / assign tickets from the queue without reloading.
+// staff.js - change status / assign tickets from the queue without reloading, plus search + filters.
 (function () {
     var table = document.getElementById('staffTable');
     if (!table) { return; }
@@ -18,13 +18,39 @@
             .then(function (res) { return res.json(); });
     }
 
+    // ---- filters: hide rows that don't match the search box and dropdowns ----
+    var fSearch = document.getElementById('fSearch');
+    var fAssign = document.getElementById('fAssign');
+    var fStatus = document.getElementById('fStatus');
+    var fPriority = document.getElementById('fPriority');
+    var fCategory = document.getElementById('fCategory');
+
+    function applyFilters() {
+        var q = fSearch.value.trim().toLowerCase();
+        table.querySelectorAll('tr[data-id]').forEach(function (row) {
+            var ok = (q === '' || row.dataset.text.indexOf(q) !== -1) &&
+                     (fAssign.value === '' || row.dataset.assign === fAssign.value) &&
+                     (fStatus.value === '' || row.dataset.status === fStatus.value) &&
+                     (fPriority.value === '' || row.dataset.priority === fPriority.value) &&
+                     (fCategory.value === '' || row.dataset.category === fCategory.value);
+            row.style.display = ok ? '' : 'none';
+        });
+    }
+    [fSearch, fAssign, fStatus, fPriority, fCategory].forEach(function (el) {
+        el.addEventListener('input', applyFilters);
+    });
+
     // One listener on the whole table (event delegation)
     table.addEventListener('change', function (event) {
         if (!event.target.classList.contains('statusSelect')) { return; }
         var row = event.target.closest('tr');
         msg.style.display = 'none';
         send({ action: 'status', ticket_id: row.dataset.id, status: event.target.value })
-            .then(function (data) { if (data.error) { showError(data.error); } })
+            .then(function (data) {
+                if (data.error) { showError(data.error); return; }
+                row.dataset.status = data.status;   // keep the filter in sync
+                applyFilters();
+            })
             .catch(function () { showError('Could not update. Try again.'); });
     });
 
@@ -36,7 +62,9 @@
         send({ action: 'assign', ticket_id: row.dataset.id })
             .then(function (data) {
                 if (data.error) { showError(data.error); return; }
-                cell.textContent = data.assignee;
+                cell.textContent = 'Me';
+                row.dataset.assign = 'mine';
+                applyFilters();
             })
             .catch(function () { showError('Could not assign. Try again.'); });
     });

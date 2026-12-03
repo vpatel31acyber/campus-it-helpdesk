@@ -10,7 +10,7 @@ if (is_staff()) {
 
 // Only this student's tickets (WHERE user_id = ?)
 $stmt = $pdo->prepare(
-    "SELECT t.id, t.subject, t.status, t.created_at, c.name AS category
+    "SELECT t.id, t.subject, t.status, t.priority, t.created_at, c.name AS category
      FROM tickets t
      JOIN categories c ON c.id = t.category_id
      WHERE t.user_id = ?
@@ -30,12 +30,13 @@ include 'header.php';
 <?php else: ?>
 <div class="table-wrap">
 <table>
-    <tr><th>#</th><th>Subject</th><th>Category</th><th>Status</th><th>Created</th></tr>
+    <tr><th>#</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Created</th></tr>
     <?php foreach ($tickets as $t): ?>
     <tr>
         <td><?= (int)$t['id'] ?></td>
         <td><a href="ticket.php?id=<?= (int)$t['id'] ?>"><?= e($t['subject']) ?></a></td>
         <td><?= e($t['category']) ?></td>
+        <td><span class="badge prio-<?= e($t['priority']) ?>"><?= e($t['priority']) ?></span></td>
         <td><span class="badge status-<?= e($t['status']) ?>"><?= e(str_replace('_', ' ', $t['status'])) ?></span></td>
         <td><?= e($t['created_at']) ?></td>
     </tr>

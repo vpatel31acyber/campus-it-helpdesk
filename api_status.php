@@ -17,26 +17,66 @@ $allowed_statuses = ['open', 'in_progress', 'resolved', 'closed'];
 $action    = $_POST['action'] ?? '';
 $ticket_id = (int)($_POST['ticket_id'] ?? 0);
 
-$stmt = $pdo->prepare("SELECT id FROM tickets WHERE id = ?");
+$stmt = $pdo->prepare("SELECT user_id, assigned_to FROM tickets WHERE id = ?");
 $stmt->execute([$ticket_id]);
-if (!$stmt->fetch()) {
+$t = $stmt->fetch();
+if (!$t || !can_open_ticket($t['user_id'], $t['assigned_to'])) {
     json_out(['error' => 'Ticket not found'], 404);
 }
+// the assigned person may manage the ticket; so may a manager
+$mine = ($t['assigned_to'] !== null && (int)$t['assigned_to'] === (int)$_SESSION['user_id']) || is_manager();
 
 if ($action === 'status') {
+    if ($t['assigned_to'] !== null && !$mine) {
+        json_out(['error' => 'Assigned to another staff member. Only they can change the status.'], 403);
+    }
     $status = $_POST['status'] ?? '';
     if (!in_array($status, $allowed_statuses, true)) {
         json_out(['error' => 'Invalid status'], 422);
     }
+    if ($t['assigned_to'] === null) {
+        claim_ticket($pdo, $ticket_id);   // changing the status of a free ticket takes it
+    }
     $stmt = $pdo->prepare("UPDATE tickets SET status = ? WHERE id = ?");
     $stmt->execute([$status, $ticket_id]);
+    log_activity($pdo, $_SESSION['user_id'], 'Set ticket #' . $ticket_id . ' to ' . $status);
     json_out(['ok' => true, 'status' => $status]);
 }
 
 if ($action === 'assign') {
-    $stmt = $pdo->prepare("UPDATE tickets SET assigned_to = ? WHERE id = ?");
-    $stmt->execute([$_SESSION['user_id'], $ticket_id]);
+    if ($t['assigned_to'] !== null && (int)$t['assigned_to'] !== (int)$_SESSION['user_id']) {
+        json_out(['error' => 'Already assigned to someone else'], 409);
+    }
+    claim_ticket($pdo, $ticket_id);
+    log_activity($pdo, $_SESSION['user_id'], 'Assigned ticket #' . $ticket_id . ' to self');
     json_out(['ok' => true, 'assignee' => $_SESSION['name']]);
+}
+
+// the assigned staff member (or a manager) puts the ticket back in the shared queue
+if ($action === 'release') {
+    if (!$mine) {
+        json_out(['error' => 'Only the assigned staff member or a manager can release this ticket.'], 403);
+    }
+    $pdo->prepare("UPDATE tickets SET assigned_to = NULL WHERE id = ?")->execute([$ticket_id]);
+    log_activity($pdo, $_SESSION['user_id'], 'Released ticket #' . $ticket_id . ' back to the queue');
+    json_out(['ok' => true]);
+}
+
+// the assigned staff member (or a manager) hands the ticket to a colleague
+if ($action === 'transfer') {
+    if (!$mine) {
+        json_out(['error' => 'Only the assigned staff member or a manager can transfer this ticket.'], 403);
+    }
+    $to = (int)($_POST['to'] ?? 0);
+    $stmt = $pdo->prepare("SELECT name FROM users WHERE id = ? AND role IN ('staff', 'manager')");
+    $stmt->execute([$to]);
+    $target = $stmt->fetch();
+    if (!$target) {
+        json_out(['error' => 'Choose a staff member.'], 422);
+    }
+    $pdo->prepare("UPDATE tickets SET assigned_to = ? WHERE id = ?")->execute([$to, $ticket_id]);
+    log_activity($pdo, $_SESSION['user_id'], 'Transferred ticket #' . $ticket_id . ' to ' . $target['name']);
+    json_out(['ok' => true, 'assignee' => $target['name']]);
 }
 
 json_out(['error' => 'Unknown action'], 422);

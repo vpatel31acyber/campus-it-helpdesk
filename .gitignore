@@ -2,3 +2,11 @@
 db.php
 .vscode/
 *.log
+_deploy/
+helpdesk-upload.zip
+
+# real email service key stays out of GitHub (copy mail_config.example.php to mail_config.php)
+mail_config.php
+uploads/*
+!uploads/.htaccess
+_deploy_changes.sql

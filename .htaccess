@@ -1,0 +1,4 @@
+# Keep setup/notes files private (they are not part of the website)
+<FilesMatch "\.(sql|md|zip|log)$">
+    Require all denied
+</FilesMatch>

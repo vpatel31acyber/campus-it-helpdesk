@@ -10,14 +10,14 @@ if (!is_logged_in()) {
 $id = (int)($_GET['id'] ?? 0);
 
 $stmt = $pdo->prepare(
-    "SELECT t.user_id, t.status, a.name AS assignee_name
+    "SELECT t.user_id, t.assigned_to, t.status, a.name AS assignee_name
      FROM tickets t LEFT JOIN users a ON a.id = t.assigned_to
      WHERE t.id = ?"
 );
 $stmt->execute([$id]);
 $t = $stmt->fetch();
 
-if (!$t || (!is_staff() && (int)$t['user_id'] !== (int)$_SESSION['user_id'])) {
+if (!$t || !can_open_ticket($t['user_id'], $t['assigned_to'])) {
     json_out(['error' => 'Not found'], 404);
 }
 
