@@ -121,3 +121,9 @@ CREATE TABLE IF NOT EXISTS ticket_attachments (
     mime VARCHAR(30) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- extra category for anything that does not fit (run by hand in phpMyAdmin on the host)
+INSERT INTO categories (name) VALUES ('Other');
+
+-- attachments can be any allowed file now (run by hand in phpMyAdmin on the host)
+ALTER TABLE ticket_attachments MODIFY mime VARCHAR(100) NOT NULL, ADD size INT NOT NULL DEFAULT 0;

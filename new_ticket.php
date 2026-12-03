@@ -14,7 +14,7 @@ if (!is_staff()) {
     }
 }
 
-$categories = $pdo->query("SELECT id, name FROM categories ORDER BY name")->fetchAll();
+$categories = $pdo->query("SELECT id, name FROM categories ORDER BY (name = 'Other'), name")->fetchAll();
 $errors = [];
 $subject = '';
 $description = '';
@@ -23,7 +23,9 @@ $priority = 'normal';
 $priorities = ['low', 'normal', 'urgent'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!csrf_ok()) {
+    if (upload_too_big()) {
+        $errors[] = 'Those files are too big together. Keep each file under 10 MB and send a few at a time.';
+    } elseif (!csrf_ok()) {
         $errors[] = 'Your session expired. Please try again.';
     } else {
         $subject     = trim($_POST['subject'] ?? '');
@@ -38,7 +40,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($description === '' || strlen($description) > 5000) {
             $errors[] = 'Description is required (5000 characters max).';
         }
-        $shot_error = attachment_error($_FILES['screenshot'] ?? null);
+        $files = attachment_list('files');
+        $shot_error = attachment_errors($files, 0);
         if ($shot_error !== '') {
             $errors[] = $shot_error;
         }
@@ -60,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             $stmt->execute([$_SESSION['user_id'], $category_id, $subject, $description, $priority]);
             $new_id = (int)$pdo->lastInsertId();
-            save_attachment($pdo, $new_id, $_SESSION['user_id'], $_FILES['screenshot'] ?? null);
+            save_attachments($pdo, $new_id, $_SESSION['user_id'], $files);
             log_activity($pdo, $_SESSION['user_id'], 'Created ticket #' . $new_id . ' (' . $priority . ')');
 
             // Queue position = how many tickets are still waiting (open) and were opened before this one, plus itself
@@ -116,12 +119,13 @@ include 'header.php';
         <textarea id="description" name="description" maxlength="5000"><?= e($description) ?></textarea>
         <div class="field-error" id="err-description"></div>
 
-        <label for="screenshot">Screenshot (optional)</label>
-        <input type="file" id="screenshot" name="screenshot" accept="image/png,image/jpeg,image/gif,image/webp">
-        <p class="meta">PNG, JPG, GIF or WebP, up to 2 MB.</p>
+        <label for="files">Attachments (optional)</label>
+        <input type="file" id="files" name="files[]" multiple data-attach>
+        <p class="meta">Screenshots, PDF, Word, Excel, PowerPoint, text, CSV or ZIP. Up to 10 files, 10 MB each.</p>
 
         <p><button type="submit">Submit ticket</button></p>
     </form>
 </div>
+<script src="<?= e(asset('js/attach.js')) ?>"></script>
 <script src="<?= e(asset('js/new_ticket.js')) ?>"></script>
 <?php include 'footer.php'; ?>

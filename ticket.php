@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/attachments.php';
 
 $id = (int)($_GET['id'] ?? 0);
 
@@ -41,7 +42,7 @@ if ($received && (int)$received['id'] === $id) {
     $received = null;
 }
 
-$stmt = $pdo->prepare("SELECT id, original_name FROM ticket_attachments WHERE ticket_id = ? ORDER BY id");
+$stmt = $pdo->prepare("SELECT id, original_name, mime, size FROM ticket_attachments WHERE ticket_id = ? ORDER BY id");
 $stmt->execute([$id]);
 $attachments = $stmt->fetchAll();
 $flash = [];
@@ -101,18 +102,28 @@ include 'header.php';
 
     <?php if ($attachments): ?>
     <div class="shots">
-        <?php foreach ($attachments as $a): ?>
+        <?php foreach ($attachments as $a): if (strpos($a['mime'], 'image/') !== 0) continue; ?>
             <a href="attachment.php?id=<?= (int)$a['id'] ?>" target="_blank" rel="noopener"><img src="attachment.php?id=<?= (int)$a['id'] ?>" alt="<?= e($a['original_name']) ?>" loading="lazy"></a>
         <?php endforeach; ?>
     </div>
+    <div class="file-chips">
+        <?php foreach ($attachments as $a): if (strpos($a['mime'], 'image/') === 0) continue; ?>
+            <a class="file-chip" href="attachment.php?id=<?= (int)$a['id'] ?>">
+                <span class="file-ext"><?= e(strtoupper(pathinfo($a['original_name'], PATHINFO_EXTENSION))) ?></span>
+                <span class="file-name"><?= e($a['original_name']) ?></span>
+                <span class="file-size"><?= e(attachment_size_label($a['size'])) ?></span>
+            </a>
+        <?php endforeach; ?>
+    </div>
     <?php endif; ?>
-    <?php if ($can_handle && count($attachments) < 5): ?>
+    <?php if ($can_handle && count($attachments) < ATTACH_MAX_FILES): ?>
     <form method="post" action="api_attach.php" enctype="multipart/form-data" class="attach-form">
         <?= csrf_field() ?>
         <input type="hidden" name="ticket_id" value="<?= (int)$ticket['id'] ?>">
-        <input type="file" name="screenshot" accept="image/png,image/jpeg,image/gif,image/webp" required>
-        <button type="submit" class="btn-small">Add screenshot</button>
+        <input type="file" name="files[]" multiple data-attach data-max-files="<?= ATTACH_MAX_FILES - count($attachments) ?>">
+        <button type="submit" class="btn-small">Attach</button>
     </form>
+    <script src="<?= e(asset('js/attach.js')) ?>"></script>
     <?php endif; ?>
 
     <?php if ($is_mine): ?>
