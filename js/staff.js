@@ -25,7 +25,9 @@
     var fPriority = document.getElementById('fPriority');
     var fCategory = document.getElementById('fCategory');
 
+    var countEl = document.getElementById('ticketCount');
     function applyFilters() {
+        var shown = 0;
         var q = fSearch.value.trim().toLowerCase();
         table.querySelectorAll('tr[data-id]').forEach(function (row) {
             var ok = (q === '' || row.dataset.text.indexOf(q) !== -1) &&
@@ -34,7 +36,12 @@
                      (fPriority.value === '' || row.dataset.priority === fPriority.value) &&
                      (fCategory.value === '' || row.dataset.category === fCategory.value);
             row.style.display = ok ? '' : 'none';
+            if (ok) { shown++; }
         });
+        if (countEl) {
+            var total = table.querySelectorAll('tr[data-id]').length;
+            countEl.textContent = shown === total ? total + ' ticket' + (total === 1 ? '' : 's') : 'Showing ' + shown + ' of ' + total + ' tickets';
+        }
     }
     [fSearch, fAssign, fStatus, fPriority, fCategory].forEach(function (el) {
         el.addEventListener('input', applyFilters);
@@ -42,8 +49,20 @@
 
     // One listener on the whole table (event delegation)
     table.addEventListener('change', function (event) {
-        if (!event.target.classList.contains('statusSelect')) { return; }
         var row = event.target.closest('tr');
+        if (event.target.classList.contains('assignSelect')) {
+            msg.style.display = 'none';
+            send({ action: 'assign_to', ticket_id: row.dataset.id, to: event.target.value })
+                .then(function (data) {
+                    if (data.error) { showError(data.error); return; }
+                    // keep the "assigned to me / unassigned" filter in sync
+                    row.dataset.assign = data.to === 0 ? 'free' : (String(data.to) === table.dataset.me ? 'mine' : 'other');
+                    applyFilters();
+                })
+                .catch(function () { showError('Could not assign. Try again.'); });
+            return;
+        }
+        if (!event.target.classList.contains('statusSelect')) { return; }
         msg.style.display = 'none';
         send({ action: 'status', ticket_id: row.dataset.id, status: event.target.value })
             .then(function (data) {

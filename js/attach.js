@@ -9,9 +9,14 @@
     }
 
     document.querySelectorAll('input[type=file][data-attach]').forEach(function (input) {
-        if (typeof DataTransfer === 'undefined') { return; }   // very old browser: the plain file box still works
+        if (typeof DataTransfer === 'undefined') {
+            var plain = input.form ? input.form.querySelector('.attach-submit') : null;
+            if (plain) { plain.hidden = false; }
+            return;
+        }   // very old browser: the plain file box still works
         var maxFiles = parseInt(input.getAttribute('data-max-files') || '10', 10);
         var files = [];
+        var submitBtn = input.form ? input.form.querySelector('.attach-submit') : null;   // staff ticket form: only show Upload once files are picked
 
         var button = document.createElement('button');
         button.type = 'button';
@@ -53,6 +58,10 @@
                 list.appendChild(li);
             });
             button.textContent = files.length ? 'Attach more' : 'Attach files';
+            if (submitBtn) {
+                submitBtn.hidden = files.length === 0;
+                submitBtn.textContent = 'Upload ' + files.length + (files.length === 1 ? ' file' : ' files');
+            }
         }
 
         input.addEventListener('change', function () {
