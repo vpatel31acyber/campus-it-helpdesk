@@ -20,7 +20,7 @@ if ($message === '' || strlen($message) > 5000) {
     json_out(['error' => 'Reply must be 1-5000 characters.'], 422);
 }
 
-$stmt = $pdo->prepare("SELECT user_id, assigned_to FROM tickets WHERE id = ?");
+$stmt = $pdo->prepare("SELECT user_id, assigned_to, status FROM tickets WHERE id = ?");
 $stmt->execute([$ticket_id]);
 $t = $stmt->fetch();
 
@@ -41,5 +41,12 @@ $stmt = $pdo->prepare("INSERT INTO ticket_replies (ticket_id, user_id, message) 
 $stmt->execute([$ticket_id, $_SESSION['user_id'], $message]);
 
 log_activity($pdo, $_SESSION['user_id'], 'Replied on ticket #' . $ticket_id);
+
+// the student writing back on a resolved ticket means the problem is not fixed, so it goes back to open
+if ((int)$t['user_id'] === (int)$_SESSION['user_id'] && !is_staff() && $t['status'] === 'resolved') {
+    $stmt = $pdo->prepare("UPDATE tickets SET status = 'open' WHERE id = ?");
+    $stmt->execute([$ticket_id]);
+    log_activity($pdo, $_SESSION['user_id'], 'Reopened ticket #' . $ticket_id . ' with a reply');
+}
 
 json_out(['ok' => true]);

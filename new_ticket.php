@@ -113,10 +113,12 @@ include 'header.php';
 
         <label for="subject">Subject</label>
         <input type="text" id="subject" name="subject" maxlength="150" value="<?= e($subject) ?>">
+        <div class="meta char-count" id="count-subject"></div>
         <div class="field-error" id="err-subject"></div>
 
         <label for="description">What's going on?</label>
         <textarea id="description" name="description" maxlength="5000"><?= e($description) ?></textarea>
+        <div class="meta char-count" id="count-description"></div>
         <div class="field-error" id="err-description"></div>
 
         <label for="files">Attachments (optional)</label>
