@@ -116,6 +116,15 @@ tr:last-child td { border-bottom: 0; }
 
 @media (max-width: 600px) {
     .bell-panel { right: -60px; }
+    /* phone: slimmer header, smaller links, tighter cards */
+    .nav { gap: 4px; padding-top: 8px; padding-bottom: 8px; }
+    .brand { font-size: 1rem; }
+    .nav nav { gap: 2px 12px; font-size: .9rem; }
+    .icon-btn { width: 30px; height: 30px; line-height: 30px; flex: 0 0 auto; }
+    main.wrap { padding-top: 14px; padding-bottom: 24px; }
+    .wrap { padding-left: 12px; padding-right: 12px; }
+    h1 { font-size: 1.35rem; margin-bottom: 12px; }
+    .card { padding: 14px; margin-bottom: 12px; }
 }
 
 /* first/last name side by side */
@@ -198,3 +207,4 @@ tr:last-child td { border-bottom: 0; }
 .file-ext { background: var(--red); color: #fff; font-size: 0.7rem; font-weight: 700; border-radius: 4px; padding: 2px 6px; }
 .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
 .file-size { color: var(--muted, #666); font-size: 0.85rem; white-space: nowrap; }
+.attach-submit[hidden] { display: none; }
