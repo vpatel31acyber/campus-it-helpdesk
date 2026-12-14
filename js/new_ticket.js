@@ -26,3 +26,13 @@ document.getElementById('ticketForm').addEventListener('submit', function (event
         event.preventDefault();
     }
 });
+
+// live character counters so nobody hits the limit by surprise
+[['subject', 'count-subject'], ['description', 'count-description']].forEach(function (pair) {
+    var field = document.getElementById(pair[0]);
+    var out = document.getElementById(pair[1]);
+    if (!field || !out) { return; }
+    function update() { out.textContent = field.value.length + ' / ' + field.maxLength; }
+    field.addEventListener('input', update);
+    update();
+});
