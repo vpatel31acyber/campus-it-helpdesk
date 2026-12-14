@@ -8,6 +8,11 @@ function mailer_configured() {
     return is_array($cfg) && !empty($cfg['api_key']) && !empty($cfg['from_email']);
 }
 
+// private note of why an email failed (uploads/ is closed to the web). Contains no keys or codes.
+function mail_log($http, $why) {
+    @file_put_contents(__DIR__ . '/uploads/mail_error.log', date('c') . ' HTTP ' . $http . ' ' . substr(preg_replace('/\s+/', ' ', $why), 0, 300) . "\n", FILE_APPEND);
+}
+
 function send_email($to, $subject, $text) {
     $cfg = @include __DIR__ . '/mail_config.php';
     if (!is_array($cfg) || empty($cfg['api_key']) || empty($cfg['from_email'])) {
@@ -32,10 +37,13 @@ function send_email($to, $subject, $text) {
             CURLOPT_TIMEOUT        => 8,
             CURLOPT_CONNECTTIMEOUT => 5,
         ]);
-        curl_exec($ch);
+        $body = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err  = curl_error($ch);
         curl_close($ch);
-        return $code >= 200 && $code < 300;
+        $ok = $code >= 200 && $code < 300;
+        if (!$ok) { mail_log($code, $err !== '' ? $err : (string)$body); }
+        return $ok;
     }
 
     $ctx = stream_context_create(['http' => [

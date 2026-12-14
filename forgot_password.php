@@ -34,11 +34,11 @@ include 'header.php';
 <div class="card narrow">
     <h1>Forgot password</h1>
     <?php if ($done): ?>
-        <div class="alert alert-ok">If that email has an account, a reset request was sent to the IT staff. They will give you a one-time reset link.</div>
+        <div class="alert alert-ok">If that email has an account, a reset request was sent to the IT staff. They will email you a one-time reset link.</div>
         <p class="meta"><a href="login.php">Back to log in</a></p>
     <?php else: ?>
         <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
-        <p class="meta">Enter your account email. IT staff will verify you and send a reset link.</p>
+        <p class="meta">Enter your account email. IT staff will verify you and email you a reset link.</p>
         <form method="post" action="forgot_password.php">
             <?= csrf_field() ?>
             <label for="email">Email</label>

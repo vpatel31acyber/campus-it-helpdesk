@@ -52,6 +52,28 @@ if ($action === 'assign') {
     json_out(['ok' => true, 'assignee' => $_SESSION['name']]);
 }
 
+// a manager gives any ticket to any staff member (to = 0 puts it back in the queue)
+if ($action === 'assign_to') {
+    if (!is_manager()) {
+        json_out(['error' => 'Only a manager can assign tickets to other people.'], 403);
+    }
+    $to = (int)($_POST['to'] ?? 0);
+    if ($to === 0) {
+        $pdo->prepare("UPDATE tickets SET assigned_to = NULL WHERE id = ?")->execute([$ticket_id]);
+        log_activity($pdo, $_SESSION['user_id'], 'Put ticket #' . $ticket_id . ' back in the queue');
+        json_out(['ok' => true, 'to' => 0]);
+    }
+    $stmt = $pdo->prepare("SELECT name FROM users WHERE id = ? AND role IN ('staff', 'manager')");
+    $stmt->execute([$to]);
+    $target = $stmt->fetch();
+    if (!$target) {
+        json_out(['error' => 'Choose a staff member.'], 422);
+    }
+    $pdo->prepare("UPDATE tickets SET assigned_to = ? WHERE id = ?")->execute([$to, $ticket_id]);
+    log_activity($pdo, $_SESSION['user_id'], 'Assigned ticket #' . $ticket_id . ' to ' . $target['name']);
+    json_out(['ok' => true, 'to' => $to]);
+}
+
 // the assigned staff member (or a manager) puts the ticket back in the shared queue
 if ($action === 'release') {
     if (!$mine) {

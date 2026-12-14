@@ -127,6 +127,21 @@ function claim_ticket($pdo, $ticket_id) {
     return $stmt->rowCount() > 0;
 }
 
+// Gmail ignores dots and anything after a + in the first part, so vpatel31a+x@gmail.com and v.patel31a@gmail.com
+// all reach the same inbox. This turns an address into one key so those count as the same email.
+function email_key($email) {
+    $email = strtolower(trim($email));
+    $at = strrpos($email, '@');
+    if ($at === false) return $email;
+    $local = substr($email, 0, $at);
+    $domain = substr($email, $at + 1);
+    if ($domain === 'gmail.com' || $domain === 'googlemail.com') {
+        $local = str_replace('.', '', explode('+', $local)[0]);
+        $domain = 'gmail.com';
+    }
+    return $local . '@' . $domain;
+}
+
 // Throwaway-mail domains are not accepted for sign-up (they let anyone make accounts nobody owns)
 function is_disposable_email($email) {
     $domain = strtolower(substr(strrchr($email, '@'), 1));

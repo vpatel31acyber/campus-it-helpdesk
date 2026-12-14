@@ -57,12 +57,14 @@ include 'header.php';
 <div class="card narrow">
     <h1>Verify your email</h1>
     <p class="meta">
-        <?= mailer_configured() ? 'We sent a 6-digit code to <strong>' . e($masked) . '</strong>.' : 'Enter the 6-digit code shown below.' ?>
+        <?= $demo_code === '' ? 'We tried to email a 6-digit code to <strong>' . e($masked) . '</strong>.' : 'We sent a 6-digit code to <strong>' . e($masked) . '</strong>.' ?>
         It expires in 10 minutes. You need this step before you can log in.
     </p>
     <?php if ($notice): ?><div class="alert alert-ok"><?= e($notice) ?></div><?php endif; ?>
     <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
-    <?php if ($demo_code): ?>
+    <?php if ($demo_code === ''): ?>
+        <div class="alert alert-error">We could not send the email right now. Wait a few seconds and press "Send a new code".</div>
+    <?php elseif ($demo_code): ?>
         <div class="alert alert-ok"><strong>Demo mode:</strong> email could not be sent, so your code is: <strong><?= e($demo_code) ?></strong></div>
     <?php endif; ?>
     <form method="post" action="verify_email.php" class="code-form">

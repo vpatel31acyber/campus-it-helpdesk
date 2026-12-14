@@ -1,6 +1,12 @@
 <?php
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/db.php';
+
+// already signed in? go to the right home page instead of showing the form
+if (is_logged_in()) {
+    header('Location: ' . (is_staff() ? 'staff.php' : 'dashboard.php'));
+    exit;
+}
 require_once __DIR__ . '/verification.php';
 
 $errors = [];
@@ -37,6 +43,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if (!$errors && is_disposable_email($email)) {
             $errors[] = 'Please use your real school or personal email. Temporary email services are not accepted.';
+        }
+        // Gmail aliases (dots or a +tag) reach the same inbox, so they count as an existing account
+        if (!$errors) {
+            $key = email_key($email);
+            $gm = $pdo->query("SELECT email FROM users WHERE email LIKE '%@gmail.com' OR email LIKE '%@googlemail.com'")->fetchAll();
+            foreach ($gm as $g) {
+                if ($g['email'] !== $email && email_key($g['email']) === $key) {
+                    $errors[] = 'That email is already registered.';
+                    break;
+                }
+            }
         }
         // at most 3 sign-ups per hour from one internet address (success = 2 marks a sign-up in login_attempts)
         if (!$errors) {
@@ -110,12 +127,11 @@ include 'header.php';
         </div>
         <label for="email">Email</label>
         <input type="email" id="email" name="email" maxlength="150" autocomplete="username" value="<?= e($email) ?>" required>
-        <label for="password">Password (8+ characters with upper, lower, number and symbol)</label>
+        <label for="password">Password</label>
         <div class="pw-wrap">
-            <input type="password" id="password" name="password" minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}" title="At least 8 characters with a capital letter, a lowercase letter, a number and a symbol" autocomplete="new-password" required>
+            <input type="password" id="password" name="password" autocomplete="new-password" required>
             <button type="button" class="pw-toggle" aria-label="Show password"></button>
         </div>
-        <p class="meta">We email you a 6-digit code to confirm it is really your email. You can log in only after that. No phone number is needed.</p>
         <p><button type="submit">Register</button></p>
     </form>
     <p class="meta">Already have an account? <a href="login.php">Log in</a></p>

@@ -121,7 +121,7 @@ include 'header.php';
         <?= csrf_field() ?>
         <input type="hidden" name="ticket_id" value="<?= (int)$ticket['id'] ?>">
         <input type="file" name="files[]" multiple data-attach data-max-files="<?= ATTACH_MAX_FILES - count($attachments) ?>">
-        <button type="submit" class="btn-small">Attach</button>
+        <button type="submit" class="btn-small attach-submit" hidden>Upload</button>
     </form>
     <script src="<?= e(asset('js/attach.js')) ?>"></script>
     <?php endif; ?>

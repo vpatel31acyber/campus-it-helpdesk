@@ -1,6 +1,12 @@
 <?php
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/db.php';
+
+// already signed in? go to the right home page instead of showing the form
+if (is_logged_in()) {
+    header('Location: ' . (is_staff() ? 'staff.php' : 'dashboard.php'));
+    exit;
+}
 require_once __DIR__ . '/verification.php';
 
 $error = '';

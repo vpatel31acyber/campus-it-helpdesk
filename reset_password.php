@@ -53,9 +53,9 @@ include 'header.php';
             <?= csrf_field() ?>
             <input type="hidden" name="token" value="<?= e($token) ?>">
             <input type="hidden" name="username" value="<?= e($row['email']) ?>" autocomplete="username">
-            <label for="password">New password (8+ characters with upper, lower, number and symbol)</label>
+            <label for="password">New password</label>
             <div class="pw-wrap">
-                <input type="password" id="password" name="password" minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}" title="At least 8 characters with a capital letter, a lowercase letter, a number and a symbol" autocomplete="new-password" required>
+                <input type="password" id="password" name="password" autocomplete="new-password" required>
                 <button type="button" class="pw-toggle" aria-label="Show password"></button>
             </div>
             <label for="password2">Confirm new password</label>

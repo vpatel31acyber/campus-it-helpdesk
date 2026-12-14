@@ -27,7 +27,7 @@ include 'header.php';
     <?php foreach ($rows as $r): ?>
     <tr>
         <td><?= e($r['created_at']) ?></td>
-        <td><?= e($r['name'] ?? 'unknown') ?></td>
+        <td><?= e($r['name'] ?? (stripos($r['action'], 'fail') !== false ? 'unknown' : 'Deleted account')) ?></td>
         <td><?= e($r['action']) ?></td>
     </tr>
     <?php endforeach; ?>

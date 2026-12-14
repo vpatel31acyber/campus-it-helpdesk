@@ -2,8 +2,14 @@
 // verification.php - email code helpers used by register, login, verify_email and the profile page.
 require_once __DIR__ . '/mailer.php';
 
+function is_local_host() {
+    $h = strtolower($_SERVER['HTTP_HOST'] ?? '');
+    return (bool)preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $h);
+}
+
 // Makes a 6-digit code, saves only its hash, and emails it through Brevo.
-// Returns the code only when the email could NOT be delivered, so the page can show it (demo mode).
+// Returns null when the email was sent. When it could not be sent: the code itself on a local test
+// machine (demo mode), or '' on the live site - the code is NEVER shown to a visitor there.
 function send_code($pdo, $uid, $target) {
     $code = (string)random_int(100000, 999999);
     $pdo->prepare("UPDATE verification_codes SET used = 1 WHERE user_id = ? AND channel = 'email'")->execute([$uid]);
@@ -12,7 +18,8 @@ function send_code($pdo, $uid, $target) {
          VALUES (?, 'email', ?, ?, NOW() + INTERVAL 10 MINUTE)"
     )->execute([$uid, $target, hash('sha256', $code)]);
     $sent = send_email($target, 'Your Help Desk verification code', "Your verification code is $code.\r\nIt expires in 10 minutes.\r\n\r\nIf you did not ask for this, you can ignore this email.\r\n\r\nCampus IT Help Desk");
-    return $sent ? null : $code;
+    if ($sent) return null;
+    return is_local_host() ? $code : '';
 }
 
 // Seconds left before another code may be sent (0 = allowed now)

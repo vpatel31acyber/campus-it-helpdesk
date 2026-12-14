@@ -27,6 +27,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: profile.php');
             exit;
         }
+    } elseif ($action === 'password') {
+        $cur  = $_POST['current_password'] ?? '';
+        $new  = $_POST['new_password'] ?? '';
+        $new2 = $_POST['new_password2'] ?? '';
+        $stmt = $pdo->prepare("SELECT email, password_hash FROM users WHERE id = ?");
+        $stmt->execute([$uid]);
+        $me = $stmt->fetch();
+        // same 5-wrong-tries-in-15-minutes limit as the login page, so nobody can guess the current password here
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM login_attempts WHERE email = ? AND success = 0 AND created_at > (NOW() - INTERVAL 15 MINUTE)");
+        $stmt->execute([$me['email']]);
+        if ((int)$stmt->fetchColumn() >= 5) {
+            $error = 'Too many wrong tries. Please wait 15 minutes.';
+        } elseif (!password_verify($cur, $me['password_hash'])) {
+            $pdo->prepare("INSERT INTO login_attempts (email, ip, success) VALUES (?, ?, 0)")->execute([$me['email'], $_SERVER['REMOTE_ADDR'] ?? '']);
+            $error = 'Your current password is not right.';
+        } elseif (password_error($new) !== '') {
+            $error = password_error($new);
+        } elseif ($new !== $new2) {
+            $error = 'The two new passwords do not match.';
+        } elseif (password_verify($new, $me['password_hash'])) {
+            $error = 'The new password must be different from the current one.';
+        } else {
+            $pdo->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([password_hash($new, PASSWORD_DEFAULT), $uid]);
+            session_regenerate_id(true);
+            log_activity($pdo, $uid, 'Changed password');
+            $_SESSION['pf_notice'] = 'Password changed.';
+            header('Location: profile.php');
+            exit;
+        }
     } elseif ($action === 'send') {
         $stmt = $pdo->prepare("SELECT email FROM users WHERE id = ?");
         $stmt->execute([$uid]);
@@ -137,6 +166,30 @@ include 'header.php';
             <input type="text" id="last_name" name="last_name" maxlength="50" value="<?= e($last_name) ?>" autocomplete="family-name" required></div>
         </div>
         <p><button type="submit">Save name</button></p>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Change password</h2>
+    <form method="post" action="profile.php">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="password">
+        <label for="current_password">Current password</label>
+        <div class="pw-wrap">
+            <input type="password" id="current_password" name="current_password" autocomplete="current-password" required>
+            <button type="button" class="pw-toggle" aria-label="Show password"></button>
+        </div>
+        <label for="new_password">New password</label>
+        <div class="pw-wrap">
+            <input type="password" id="new_password" name="new_password" autocomplete="new-password" required>
+            <button type="button" class="pw-toggle" aria-label="Show password"></button>
+        </div>
+        <label for="new_password2">Confirm new password</label>
+        <div class="pw-wrap">
+            <input type="password" id="new_password2" name="new_password2" autocomplete="new-password" required>
+            <button type="button" class="pw-toggle" aria-label="Show password"></button>
+        </div>
+        <p><button type="submit">Save new password</button></p>
     </form>
 </div>
 
